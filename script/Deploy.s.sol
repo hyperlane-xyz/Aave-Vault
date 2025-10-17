@@ -5,21 +5,28 @@ pragma solidity ^0.8.10;
 import "forge-std/Script.sol";
 import {TransparentUpgradeableProxy} from "@openzeppelin/proxy/transparent/TransparentUpgradeableProxy.sol";
 import {IERC20Upgradeable} from "@openzeppelin-upgradeable/interfaces/IERC20Upgradeable.sol";
+import {SafeERC20Upgradeable} from "@openzeppelin-upgradeable/token/ERC20/utils/SafeERC20Upgradeable.sol";
 
 import "../src/ATokenVault.sol";
 
-contract Deploy is Script {
+interface IUSDT {
+    function approve(address spender, uint256 amount) external;
+    function allowance(address _owner, address _spender) external returns (uint remaining);
+}
+
+contract IncentivUSDTDeploy is Script {
+
     // DEPLOYMENT PARAMETERS - CHANGE THESE FOR YOUR VAULT
     // ===================================================
-    address UNDERLYING_ASSET_ADDRESS = address(0); // Underlying asset listed in the Aave Protocol
+    address UNDERLYING_ASSET_ADDRESS = 0xdAC17F958D2ee523a2206206994597C13D831ec7; // Underlying asset listed in the Aave Protocol
     uint16 REFERRAL_CODE = 0; // Referral code to use
-    address AAVE_POOL_ADDRESSES_PROVIDER_ADDRESS = address(0); // PoolAddressesProvider contract of the Aave Pool
-    address constant PROXY_ADMIN_ADDRESS = address(0); // Address of the proxy admin
-    address constant OWNER_ADDRESS = address(0); // Address of the vault owner
-    string constant SHARE_NAME = "Wrapped aDAI"; // Name of the token shares
-    string constant SHARE_SYMBOL = "waDAI"; // Symbol of the token shares
+    address AAVE_POOL_ADDRESSES_PROVIDER_ADDRESS = 0x2f39d218133AFaB8F2B819B1066c7E434Ad94E9e; // https://aave.com/docs/resources/addresses
+    address constant OWNER_ADDRESS = 0x64F6C20eAeaF8418F73E1D399d8b86B9eA26e6F2; // Address of the vault owner
+    address constant PROXY_ADMIN_ADDRESS = OWNER_ADDRESS; // Address of the proxy admin
+    string constant SHARE_NAME = "Wrapped Aave Ethereum USDT"; // Name of the token shares
+    string constant SHARE_SYMBOL = "waEthUSDT"; // Symbol of the token shares
     uint256 constant FEE = 0.1e18; // Vault Fee bps in wad (e.g. 0.1e18 results in 10%)
-    uint256 constant INITIAL_LOCK_DEPOSIT = 10e18; // Initial deposit on behalf of the vault
+    uint256 constant INITIAL_LOCK_DEPOSIT = 1e5; // Initial deposit on behalf of the vault
     // ===================================================
 
     ATokenVault public vault;
@@ -69,10 +76,11 @@ contract Deploy is Script {
         );
         console.logBytes(data);
 
-        address proxyAddr = computeCreateAddress(deployerAddress, vm.getNonce(deployerAddress) + 1);
-        IERC20Upgradeable(UNDERLYING_ASSET_ADDRESS).approve(proxyAddr, INITIAL_LOCK_DEPOSIT);
+        address proxyAddr = computeCreateAddress(deployerAddress, vm.getNonce(deployerAddress) + 3);
+        IUSDT(UNDERLYING_ASSET_ADDRESS).approve(proxyAddr, 0);
+        IUSDT(UNDERLYING_ASSET_ADDRESS).approve(proxyAddr, INITIAL_LOCK_DEPOSIT);
         console.log("Precomputed proxy address: ", proxyAddr);
-        console.log("Allowance for proxy: ", IERC20Upgradeable(UNDERLYING_ASSET_ADDRESS).allowance(deployerAddress, proxyAddr));
+        console.log("Allowance for proxy: ", IUSDT(UNDERLYING_ASSET_ADDRESS).allowance(deployerAddress, proxyAddr));
 
         // Deploy and initialize the proxy
         TransparentUpgradeableProxy proxy = new TransparentUpgradeableProxy(address(vault), PROXY_ADMIN_ADDRESS, data);
